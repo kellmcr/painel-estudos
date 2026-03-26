@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Estudos</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d14;--bg2:#13131f;--bg3:#1a1a2e;--card:#1e1e30;--border:#2a2a45;
+  --pink:#ff2d78;--pink2:#ff6eb4;--pinkglow:#ff2d7833;
+  --blue:#00d4ff;--blueglow:#00d4ff33;
+  --orange:#ff7a00;--orange2:#ffb347;--orangeglow:#ff7a0033;
+  --green:#39ff14;--greenglow:#39ff1433;
+  --purple:#bf5fff;--purpleglow:#bf5fff33;
+  --text:#f0f0ff;--text2:#9090b8;--text3:#5a5a8a;
+}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:1rem}
+.app{max-width:1150px;margin:0 auto}
+.tabs{display:flex;gap:4px;margin-bottom:1.2rem;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.tab{padding:9px 18px;font-size:13px;font-weight:500;cursor:pointer;border:none;background:none;color:var(--text2);border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .2s}
+.tab.active{color:var(--pink);border-bottom-color:var(--pink)}
+.tab:hover:not(.active){color:var(--text)}
+.section{display:none}.section.active{display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.1rem 1.25rem;margin-bottom:1rem}
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:1rem}
+.metric{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;position:relative;overflow:hidden}
+.metric::before{content:'';position:absolute;inset:0;opacity:.08;border-radius:10px}
+.metric.m-pink::before{background:var(--pink)}.metric.m-blue::before{background:var(--blue)}.metric.m-orange::before{background:var(--orange)}.metric.m-green::before{background:var(--green)}
+.metric-icon{font-size:18px;margin-bottom:4px}.metric-label{font-size:11px;color:var(--text2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}.metric-val{font-size:24px;font-weight:700}
+.metric-val.pink{color:var(--pink)}.metric-val.blue{color:var(--blue)}.metric-val.orange{color:var(--orange)}.metric-val.green{color:var(--green)}
+.app-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.2rem;gap:12px;flex-wrap:wrap}
+.app-title{font-size:22px;font-weight:700;background:linear-gradient(90deg,var(--pink),var(--blue),var(--orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.streak{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--orange);background:var(--orangeglow);border:1px solid var(--orange);border-radius:20px;padding:5px 14px;white-space:nowrap}
+.week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day-col{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 4px;text-align:center}
+.day-col.today{border-color:var(--blue);box-shadow:0 0 8px var(--blueglow)}.day-col.full{border-color:var(--green);box-shadow:0 0 8px var(--greenglow)}
+.day-name{font-size:10px;font-weight:600;color:var(--text2);margin-bottom:4px;text-transform:uppercase}.day-emoji{font-size:14px;margin-bottom:2px}.day-pct{font-size:17px;font-weight:700;margin-bottom:4px}
+.day-bar{height:4px;border-radius:2px;background:var(--border);overflow:hidden}.day-fill{height:100%;border-radius:2px}
+h2{font-size:15px;font-weight:600;margin-bottom:12px;color:var(--text);display:flex;align-items:center;gap:7px}
+/* HEATMAP */
+.heatmap-wrap{overflow-x:auto;margin-top:4px}
+.heatmap{border-collapse:collapse;width:100%;min-width:480px}
+.heatmap th{font-size:11px;font-weight:600;color:var(--text2);padding:5px 8px;text-align:center;border:1px solid var(--border);background:var(--bg2);white-space:nowrap}
+.heatmap th.row-hdr{text-align:left;font-size:12px;color:var(--text);min-width:130px}
+.heatmap td{padding:5px 6px;border:1px solid var(--border);text-align:center;font-size:12px;font-weight:700;min-width:60px}
+.row-label{font-size:11px;color:var(--text2);text-align:left;padding:5px 8px;border:1px solid var(--border);background:var(--bg2);white-space:nowrap;font-weight:500}
+.hm-0{background:#1a1a2e;color:var(--text3)}.hm-1{background:#1a2e1a;color:#39ff1488}.hm-2{background:#1e3a1e;color:#39ff1499}.hm-3{background:#1f4020;color:#39ff14bb}.hm-4{background:#1e5020;color:#39ff14cc}.hm-5{background:#1a6018;color:#39ff14}
+/* SCHED */
+.sched-day{margin-bottom:1rem}
+.sched-day-header{font-size:13px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:8px}
+.sched-day-header:hover{background:var(--bg3)}.sched-day-header:hover .hdr-btns{opacity:1}
+.hdr-btns{opacity:0;display:flex;gap:4px;transition:opacity .15s}
+.task-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;transition:background .15s}
+.task-row:hover{background:var(--bg3)}.task-row:hover .row-btns{opacity:1}
+.row-btns{opacity:0;display:flex;gap:4px;transition:opacity .15s;flex-shrink:0}
+.task-row input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:var(--pink);flex-shrink:0}
+.task-label{font-size:13px;flex:1;cursor:pointer;min-width:0}.task-label.done{text-decoration:line-through;color:var(--text3)}
+.badge{font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;flex-shrink:0}
+.b-info{background:#00d4ff22;color:var(--blue);border:1px solid #00d4ff55}.b-lei{background:#ff2d7822;color:var(--pink2);border:1px solid #ff2d7855}.b-mat{background:#ff7a0022;color:var(--orange2);border:1px solid #ff7a0055}.b-flash{background:#39ff1422;color:var(--green);border:1px solid #39ff1455}.b-rev{background:#bf5fff22;color:var(--purple);border:1px solid #bf5fff55}.b-sim{background:#ffee0022;color:#ffee00;border:1px solid #ffee0055}
+.icon-btn{background:none;border:1px solid var(--border);color:var(--text2);border-radius:6px;padding:2px 7px;font-size:11px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.icon-btn.edit:hover{border-color:var(--blue);color:var(--blue)}.icon-btn.del:hover{border-color:var(--pink);color:var(--pink)}
+.btn-add-row{background:none;border:1px dashed var(--border);color:var(--text3);border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;width:100%;margin-top:4px;transition:all .15s;text-align:left}
+.btn-add-row:hover{border-color:var(--blue);color:var(--blue)}
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:1000;padding:1rem}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.5rem;width:100%;max-width:480px;max-height:90vh;overflow-y:auto}
+.modal h3{font-size:15px;font-weight:600;margin-bottom:1rem}
+.mf{margin-bottom:12px}
+.mf label{display:block;font-size:11px;color:var(--text2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px}
+.mf input,.mf select,.mf textarea{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:13px;outline:none;transition:border-color .2s;font-family:inherit}
+.mf input:focus,.mf select:focus,.mf textarea:focus{border-color:var(--blue)}
+.mf select option{background:var(--bg2)}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:1rem;flex-wrap:wrap}
+.btn{padding:7px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-cancel{background:var(--bg2);border:1px solid var(--border);color:var(--text2)}.btn-cancel:hover{color:var(--text)}
+.btn-save{background:var(--pinkglow);border:1px solid var(--pink);color:var(--pink)}.btn-save:hover{background:var(--pink);color:#fff}
+.btn-danger{background:var(--pinkglow);border:1px solid var(--pink);color:var(--pink)}.btn-danger:hover{background:var(--pink);color:#fff}
+/* LEI SECA */
+.lei-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:1rem;flex-wrap:wrap}
+.toggle-group{display:flex;background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.toggle-btn{padding:7px 16px;font-size:12px;font-weight:600;cursor:pointer;border:none;background:none;color:var(--text2);transition:all .2s}
+.toggle-btn.active{background:var(--pinkglow);color:var(--pink)}
+.sec-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;margin-bottom:.8rem;overflow:hidden}
+.sec-header{font-size:13px;font-weight:600;padding:10px 14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;user-select:none;transition:background .15s}
+.sec-header:hover{background:var(--bg3)}.sec-header:hover .sec-btns{opacity:1}
+.sec-title-wrap{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.sec-btns{opacity:0;display:flex;gap:4px;transition:opacity .15s;flex-shrink:0}
+.pct-badge{font-size:12px;font-weight:700;padding:2px 10px;border-radius:20px;flex-shrink:0}
+.prog-bar{height:4px;background:var(--border);overflow:hidden}
+.prog-fill{height:100%;transition:width .4s}
+.disc-block{border-top:1px solid var(--border)}
+.disc-header{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;cursor:pointer;background:var(--bg3);transition:background .15s;gap:8px}
+.disc-header:hover{background:#1f1f35}.disc-header:hover .disc-btns{opacity:1}
+.disc-title{font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;flex:1}
+.disc-btns{opacity:0;display:flex;gap:4px;transition:opacity .15s;flex-shrink:0}
+.disc-pct{font-size:11px;font-weight:700;padding:1px 8px;border-radius:20px;flex-shrink:0}
+.disc-items{display:none}.disc-items.open{display:block}
+.law-item{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 28px;font-size:13px;border-top:1px solid var(--border);transition:background .15s}
+.law-item:hover{background:var(--bg3)}.law-item:hover .row-btns{opacity:1}
+.law-item input[type=checkbox]{width:15px;height:15px;accent-color:var(--pink);flex-shrink:0;cursor:pointer}
+.law-item.done .law-label{text-decoration:line-through;color:var(--text3)}
+.law-label{flex:1;color:var(--text);cursor:pointer;min-width:0}
+.law-add-btn{display:block;text-align:left;background:none;border:none;border-top:1px dashed var(--border);color:var(--text3);padding:6px 14px 6px 28px;font-size:12px;cursor:pointer;width:100%;transition:all .15s}
+.law-add-btn:hover{color:var(--blue)}
+.add-disc-btn{display:block;text-align:left;background:none;border:none;border-top:1px dashed var(--border);color:var(--text3);padding:7px 14px;font-size:12px;cursor:pointer;width:100%;transition:all .15s}
+.add-disc-btn:hover{color:var(--purple)}
+.add-sec-btn{width:100%;background:none;border:1px dashed var(--border);color:var(--text3);border-radius:12px;padding:10px;font-size:13px;cursor:pointer;margin-top:4px;transition:all .15s}
+.add-sec-btn:hover{border-color:var(--purple);color:var(--purple)}
+.collapsed{display:none}
+/* SYNC BAR */
+.sync-bar{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 12px;border-radius:8px;margin-bottom:1rem;border:1px solid var(--border);background:var(--bg2);flex-wrap:wrap}
+.sync-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sync-dot.ok{background:var(--green);box-shadow:0 0 6px var(--green)}
+.sync-dot.syncing{background:var(--blue);animation:pulse 1s infinite}
+.sync-dot.err{background:var(--pink)}
+.sync-dot.warn{background:var(--orange)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.sync-action-btn{margin-left:auto;background:none;border:1px solid var(--border);color:var(--text2);border-radius:6px;padding:3px 10px;font-size:11px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.sync-action-btn:hover{border-color:var(--blue);color:var(--blue)}
+/* CHART */
+.chart-wrap{position:relative;width:100%}
+.global-progress{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.1rem 1.25rem;margin-bottom:1rem}
+.global-bar-wrap{background:var(--border);height:10px;border-radius:5px;overflow:hidden;margin-top:8px}
+.global-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,var(--pink),var(--blue));transition:width .5s}
+.evo-btn{background:none;border:1px solid var(--border);color:var(--text2);border-radius:8px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s}
+.evo-btn.active{background:var(--pinkglow);border-color:var(--pink);color:var(--pink)}
+.evo-btn:hover:not(.active){color:var(--text);border-color:var(--text3)}
+/* SETUP SCREEN */
+.setup-screen{max-width:500px;margin:4rem auto;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:2rem;text-align:center}
+.setup-screen h2{font-size:20px;font-weight:700;margin-bottom:.5rem;background:linear-gradient(90deg,var(--pink),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.setup-step{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin:10px 0;text-align:left;font-size:13px;line-height:1.8;color:var(--text2)}
+.setup-step strong{color:var(--text)}
+.setup-step a{color:var(--blue);text-decoration:none}
+.setup-input{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:12px;outline:none;font-family:monospace;margin-top:6px;transition:border-color .2s}
+.setup-input:focus{border-color:var(--blue)}
+.setup-connect-btn{width:100%;padding:12px;border-radius:10px;background:linear-gradient(90deg,var(--pink),var(--blue));border:none;color:#fff;font-size:14px;font-weight:700;cursor:pointer;margin-top:14px;transition:opacity .2s}
+.setup-connect-btn:hover{opacity:.85}
+.setup-err{font-size:12px;color:var(--pink);margin-top:8px;min-height:18px}
+.setup-skip{background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;margin-top:10px;text-decoration:underline}
+.setup-skip:hover{color:var(--text2)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- SETUP SCREEN (shown when no API key) -->
+<div id="setup-screen" class="setup-screen" style="display:none">
+  <div style="font-size:40px;margin-bottom:12px">📚</div>
+  <h2>Painel de Estudos</h2>
+  <p style="font-size:13px;color:var(--text2);margin-bottom:1.2rem">Configure o JSONBin para sincronizar seus dados entre dispositivos</p>
+  <div class="setup-step">
+    <strong>1.</strong> Acesse <a href="https://jsonbin.io" target="_blank">jsonbin.io</a> e crie uma conta gratuita<br>
+    <strong>2.</strong> Vá em <strong>API Keys</strong> no menu lateral<br>
+    <strong>3.</strong> Copie sua <strong>Master Key</strong> (começa com <code style="color:var(--green);font-size:11px">$2b$10$...</code>)<br>
+    <strong>4.</strong> Cole abaixo e clique em Conectar
+  </div>
+  <div style="text-align:left;margin-top:14px">
+    <label style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px">Master Key do JSONBin</label>
+    <input type="password" class="setup-input" id="setup-key" placeholder="$2b$10$...">
+    <label style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;display:block;margin-top:10px">Bin ID existente <span style="color:var(--text3)">(opcional — para sincronizar dispositivos)</span></label>
+    <input type="text" class="setup-input" id="setup-bin" placeholder="Cole aqui se já tem um Bin ID">
+  </div>
+  <div class="setup-err" id="setup-err"></div>
+  <button class="setup-connect-btn" onclick="connectJSONBin()">🚀 Conectar e carregar dados</button>
+  <br><button class="setup-skip" onclick="skipSetup()">Usar só neste dispositivo (sem sincronização)</button>
+</div>
+
+<!-- MAIN APP -->
+<div id="main-app" style="display:none">
+  <div class="sync-bar">
+    <div class="sync-dot syncing" id="sync-dot"></div>
+    <span id="sync-label" style="color:var(--text2)">Carregando...</span>
+    <button class="sync-action-btn" onclick="openSyncModal()" title="Configurações de sincronização">⚙️ Sync</button>
+  </div>
+  <div class="app-header">
+    <div>
+      <div class="app-title">📚 Painel de Estudos</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:2px" id="today-date"></div>
+    </div>
+    <div class="streak">🔥 <span id="streak-num">0</span> dias seguidos</div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('dashboard',this)">🏠 Visão geral</button>
+    <button class="tab" onclick="showTab('cronograma',this)">📅 Cronograma</button>
+    <button class="tab" onclick="showTab('leiseca',this)">⚖️ Lei seca / Súmulas</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="section active">
+    <div class="metric-grid" id="metric-grid"></div>
+    <div class="global-progress">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:14px;font-weight:600">⚖️ Lei seca + Súmulas — progresso total</span>
+        <span style="font-size:14px;font-weight:700;background:linear-gradient(90deg,var(--pink),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent" id="lei-pct-label">0%</span>
+      </div>
+      <div class="global-bar-wrap"><div class="global-fill" id="lei-global-fill" style="width:0%"></div></div>
+      <div style="font-size:12px;color:var(--text2);margin-top:6px" id="lei-count-label"></div>
+    </div>
+    <div class="card"><h2>📆 Cumprimento semanal</h2><div class="week-grid" id="week-grid"></div></div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+        <h2 style="margin:0">📈 Evolução</h2>
+        <div style="display:flex;gap:4px;flex-wrap:wrap">
+          <button class="evo-btn active" onclick="setEvo('7d',this)">7 dias</button>
+          <button class="evo-btn" onclick="setEvo('30d',this)">30 dias</button>
+          <button class="evo-btn" onclick="setEvo('12w',this)">12 semanas</button>
+          <button class="evo-btn" onclick="setEvo('12m',this)">12 meses</button>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:200px"><canvas id="monthChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>🧩 Heatmap — Disciplinas × Seções</h2>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Porcentagem de conclusão por disciplina em cada seção</div>
+      <div class="heatmap-wrap"><div id="heatmap-container"></div></div>
+    </div>
+  </div>
+
+  <!-- CRONOGRAMA -->
+  <div id="cronograma" class="section"><div class="card" id="sched-container"></div></div>
+
+  <!-- LEI SECA -->
+  <div id="leiseca" class="section">
+    <div class="lei-toolbar">
+      <div class="toggle-group">
+        <button class="toggle-btn active" onclick="setLeiView('section',this)">📂 Por Seção</button>
+        <button class="toggle-btn" onclick="setLeiView('discipline',this)">🎓 Por Disciplina</button>
+      </div>
+      <span style="font-size:12px;color:var(--text2)" id="lei-global-mini"></span>
+    </div>
+    <div id="law-container"></div>
+    <button class="add-sec-btn" onclick="addSection()">＋ Nova seção</button>
+  </div>
+</div>
+</div><!-- .app -->
+
+<div class="modal-overlay" id="modal" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal-body"></div>
+</div>
+
+<script>
+// ── JSONBIN CONFIG ──
+const JB='https://api.jsonbin.io/v3/b';
+let jbKey=localStorage.getItem('pb_jbkey')||'';
+let jbBin=localStorage.getItem('pb_jbbin')||'';
+let syncTimer=null, evoMode='7d', leiView='section', mCI;
+
+// ── DISCIPLINES & COLORS ──
+const ALL_DISCS=[
+  {key:'const',   emoji:'🏛️',name:'Direito Constitucional'},
+  {key:'adm',     emoji:'📋',name:'Direito Administrativo'},
+  {key:'trib',    emoji:'💰',name:'Direito Tributário'},
+  {key:'civil',   emoji:'👥',name:'Direito Civil'},
+  {key:'procc',   emoji:'⚖️',name:'Processual Civil'},
+  {key:'trab',    emoji:'👷',name:'Direito do Trabalho'},
+  {key:'proctrab',emoji:'🔨',name:'Processual do Trabalho'},
+  {key:'amb',     emoji:'🌿',name:'Direito Ambiental'},
+  {key:'prev',    emoji:'🏥',name:'Previdenciário'},
+  {key:'cons',    emoji:'🛒',name:'Direito do Consumidor'},
+  {key:'banc',    emoji:'🏦',name:'Bancário'},
+  {key:'penal',   emoji:'🔒',name:'Direito Penal'},
+  {key:'emp',     emoji:'🏢',name:'Empresarial'},
+  {key:'eleit',   emoji:'🗳️',name:'Eleitoral'},
+  {key:'proc_penal',emoji:'🚔',name:'Processual Penal'},
+  {key:'adm_agu', emoji:'🏛',name:'AGU'},
+];
+const CC={
+  legproc:{hex:'#00d4ff',badge:'background:#00d4ff22;color:#00d4ff;border:1px solid #00d4ff55',fill:'background:#00d4ff'},
+  stf:    {hex:'#ff2d78',badge:'background:#ff2d7822;color:#ff2d78;border:1px solid #ff2d7855',fill:'background:#ff2d78'},
+  stj:    {hex:'#ff7a00',badge:'background:#ff7a0022;color:#ffb347;border:1px solid #ff7a0055',fill:'background:#ff7a00'},
+  tst:    {hex:'#39ff14',badge:'background:#39ff1422;color:#39ff14;border:1px solid #39ff1455',fill:'background:#39ff14'},
+  sum:    {hex:'#bf5fff',badge:'background:#bf5fff22;color:#bf5fff;border:1px solid #bf5fff55',fill:'background:#bf5fff'},
+  custom: {hex:'#9090b8',badge:'background:#ffffff11;color:#9090b8;border:1px solid #2a2a45',fill:'background:#9090b8'},
+};
+const COLOR_OPTS=[{v:'legproc',l:'🔵 Azul'},{v:'stf',l:'🩷 Rosa'},{v:'stj',l:'🟠 Laranja'},{v:'tst',l:'🟢 Verde'},{v:'sum',l:'🟣 Roxo'},{v:'custom',l:'⚪ Cinza'}];
+const TYPE_BADGE={info:'b-info',lei:'b-lei',mat:'b-mat',flash:'b-flash',rev:'b-rev',sim:'b-sim'};
+const TYPE_NAME={info:'📰 Info',lei:'⚖️ Lei seca',mat:'📖 Matéria',flash:'🃏 Flashcards',rev:'🔁 Revisão',sim:'🎯 Simulado'};
+
+// ── DEFAULT DATA ──
+const DEFAULT_SCHEDULE=[
+  {day:'Segunda',emoji:'💪',tasks:[{l:'Informativo (1h)',t:'info'},{l:'Lei seca (1h)',t:'lei'},{l:'Matéria (1h)',t:'mat'},{l:'Flashcards (1h)',t:'flash'}]},
+  {day:'Terça',  emoji:'🔁',tasks:[{l:'Revisão (1h)',t:'rev'},{l:'Lei seca (1h)',t:'lei'},{l:'Matéria (1h)',t:'mat'},{l:'Flashcards (1h)',t:'flash'}]},
+  {day:'Quarta', emoji:'📰',tasks:[{l:'Informativo (1h)',t:'info'},{l:'Lei seca (1h)',t:'lei'},{l:'Matéria (1h)',t:'mat'},{l:'Flashcards (1h)',t:'flash'}]},
+  {day:'Quinta', emoji:'🔄',tasks:[{l:'Revisão (1h)',t:'rev'},{l:'Lei seca (1h)',t:'lei'},{l:'Matéria (1h)',t:'mat'},{l:'Flashcards (1h)',t:'flash'}]},
+  {day:'Sexta',  emoji:'🚀',tasks:[{l:'Informativo (1h)',t:'info'},{l:'Lei seca (1h)',t:'lei'},{l:'Matéria (1h)',t:'mat'},{l:'Flashcards (1h)',t:'flash'}]},
+  {day:'Sábado', emoji:'🎯',tasks:[{l:'Simulado (1h)',t:'sim'},{l:'Discursiva (3h)',t:'mat'},{l:'Flashcards (1h)',t:'flash'}]},
+  {day:'Domingo',emoji:'🃏',tasks:[{l:'Flashcards livre',t:'flash'}]},
+];
+const DEFAULT_SECTIONS=[
+  {key:'legproc',emoji:'📜',name:'LEGPROC — Legislações e Artigos',color:'legproc',disciplines:[
+    {discKey:'const', items:['CF — Preâmbulo ao art. 5º, XXVI','CF — art. 5º, XXVII ao art. 5º, §4º','CF — arts. 6º a 17','CF — arts. 17 a 31','CF — arts. 32 a 38','CF — arts. 39 a 50','CF — arts. 51 a 75','CF — arts. 76 a 91','CF — arts. 92 a 103','CF — arts. 104 a 124','CF — arts. 125 a 135','CF — arts. 136 a 152','CF — arts. 153 a 166','CF — arts. 192 a 204','CF — arts. 205 a 224','CF — arts. 225 a 250','ADCT — arts. 1º a 118','Lei 9.868/99 (ADI e ADC)','Lei 9.882/99 (ADPF)','Lei 11.417/06 (Súmula Vinculante)','Lei 13.300/16 (Mandado de Injunção)','Lei 9.507/97 (Habeas Data)','Lei 12.016/09 (Mandado de Segurança)']},
+    {discKey:'adm',   items:['Lei 8.112/90 — arts. 1º a 252','Lei 9.784/99 — arts. 1º a 70','Lei 14.133/21 — arts. 1º a 194','Lei 8.429/92 — arts. 1º a 25','Lei 8.987/95 — arts. 1º a 47','Lei 11.107/05 (Consórcios Públicos)','Lei 13.019/14 — arts. 1º a 88','Lei 13.303/16 — arts. 1º a 97','Lei 4.717/65 (Ação Popular)','Lei 7.347/85 (ACP)','Lei 9.637/98 (Organização Social)','Lei 9.790/99 (OSCIP)','Lei 11.079/04 (PPP) — arts. 1º a 30','Lei 8.437/92 (Medidas Cautelares)','Lei 9.469/97','Lei 9.494/97','Lei 9.307/96 (Arbitragem)','Decreto-Lei 3.365/41 (Desapropriações)','Lei 4.132/62 (Desapropriação social)','Decreto-Lei 20.910/32 (Prescrição Fazenda)','Lei 12.846/13 (Lei Anticorrupção)','LINDB — leitura completa']},
+    {discKey:'trib',  items:['CTN — arts. 1º a 218','LC 87/96 (ICMS) — arts. 1º a 36','LC 116/03 (ISS) — arts. 1º a 6º e final','LC 24/75 (CONFAZ)','Lei 6.830/80 (LEF) — arts. 1º a 41','Lei 8.397/92 (Medida Cautelar Fiscal)','LC 101/00 (LRF) — arts. 1º a 75','Lei 4.320/64 — arts. 1º a 115']},
+    {discKey:'civil', items:['Código Civil — arts. 1º a 2.046','Lei 8.009/90 (Impenhorabilidade)','Lei 11.101/05 (Falência) — arts. 1º a 201']},
+    {discKey:'procc', items:['CPC — arts. 1º a 1.072','Lei 9.099/95 (Juizados Especiais)','Lei 12.153/09 (Juizados Especiais Fazenda)','Resolução 12/09 STJ']},
+    {discKey:'trab',  items:['CLT — arts. 1º a 922','Lei 7.783/89 (Lei de Greve)','Decreto-Lei 779/69 e Lei 12.506/11']},
+    {discKey:'amb',   items:['Política Nacional de Meio Ambiente (PNMA)','LC 140','Lei 12.651/12 (Código Florestal) — arts. 1º a 84','Lei 9.605/98 — arts. 1º a 82','Lei 9.433/97 — arts. 1º a 57','Lei 9.985/00 (SNUC) — arts. 1º a 60','Resolução 1/86 CONAMA','Resolução 237/97 CONAMA','Lei 11.284/06 — arts. 1º a 86','Lei 12.305/10 — arts. 1º a 57','Decreto-Lei 25/37 (Tombamento)']},
+    {discKey:'prev',  items:['Lei 8.213/91 (Plano de Benefícios)']},
+    {discKey:'cons',  items:['CDC — arts. 1º a 119']},
+    {discKey:'emp',   items:['ECA — arts. 1º a 190','Lei 10.741/03 (Estatuto do Idoso) — arts. 1º a 118']},
+  ]},
+  {key:'stf',emoji:'🏛️',name:'Temas STF — Repercussão Geral',color:'stf',disciplines:[
+    {discKey:'const',     items:['Dir. Constitucional — até Poder Judiciário','Dir. Constitucional — MP até final']},
+    {discKey:'adm',       items:['Dir. Administrativo — até Servidores Públicos','Dir. Administrativo — Proc. Adm. até final']},
+    {discKey:'trib',      items:['Dir. Tributário — até Impostos Federais','Dir. Tributário — Impostos Estaduais até Municipais','Dir. Tributário — Contribuições até final']},
+    {discKey:'civil',     items:['Direito Civil']},
+    {discKey:'procc',     items:['Dir. Processual Civil']},
+    {discKey:'trab',      items:['Dir. do Trabalho e Processual do Trabalho']},
+    {discKey:'amb',       items:['Direito Ambiental']},
+    {discKey:'prev',      items:['Dir. Previdenciário — até Contribuição Previdenciária','Dir. Previdenciário — Outros Temas']},
+    {discKey:'penal',     items:['Direito Penal']},
+    {discKey:'proc_penal',items:['Dir. Processual Penal']},
+    {discKey:'eleit',     items:['Direito Eleitoral']},
+    {discKey:'emp',       items:['Direito Empresarial']},
+  ]},
+  {key:'stj',emoji:'⚖️',name:'Temas STJ — Repetitivos',color:'stj',disciplines:[
+    {discKey:'adm',       items:['Dir. Administrativo — até Exercício da Advocacia','Dir. Administrativo — FGTS até Remuneração do Servidor','Dir. Administrativo — Resp. Civil Estado até final']},
+    {discKey:'trib',      items:['Dir. Tributário — até Responsabilidade Tributária','Dir. Tributário — Tributos Federais','Dir. Tributário — Tributos Estaduais até ITBI','Dir. Tributário — Execução Fiscal até final']},
+    {discKey:'civil',     items:['Direito Civil']},
+    {discKey:'procc',     items:['Dir. Processual Civil — até Fraude à Execução','Dir. Processual Civil — Honorários até final']},
+    {discKey:'trab',      items:['Dir. do Trabalho']},
+    {discKey:'amb',       items:['Direito Ambiental']},
+    {discKey:'prev',      items:['Dir. Previdenciário — até Rurícola','Dir. Previdenciário — Previdência Complementar']},
+    {discKey:'cons',      items:['Direito do Consumidor']},
+    {discKey:'emp',       items:['Direito Empresarial']},
+    {discKey:'penal',     items:['Direito Penal']},
+    {discKey:'proc_penal',items:['Dir. Processual Penal']},
+  ]},
+  {key:'tst',emoji:'👷',name:'Temas TST — Recursos de Revista Repetitivos',color:'tst',disciplines:[
+    {discKey:'trab',     items:['Até final de Danos Materiais e Morais','Jornada de Trabalho até final de Remuneração e Salário','Terceirização e Responsabilidade Trabalhista até Estabilidade','Adicionais até Atos, Termos e Prazos Processuais']},
+    {discKey:'proctrab', items:['Despesas Processuais e Honorários até final']},
+  ]},
+  {key:'sum',emoji:'📋',name:'Súmulas',color:'sum',disciplines:[
+    {discKey:'const',    items:['Súmulas de Direito Constitucional']},
+    {discKey:'adm',      items:['Súmulas de Direito Administrativo']},
+    {discKey:'trib',     items:['Súmulas de Direito Tributário']},
+    {discKey:'procc',    items:['Súmulas Processuais Civis']},
+    {discKey:'civil',    items:['Súmulas de Direito Civil']},
+    {discKey:'trab',     items:['Súmulas Trabalhistas']},
+    {discKey:'proctrab', items:['OJs do TST']},
+    {discKey:'amb',      items:['Súmulas de Ambiental']},
+    {discKey:'cons',     items:['Súmulas Consumeristas']},
+    {discKey:'banc',     items:['Súmulas Bancárias']},
+    {discKey:'prev',     items:['Súmulas de Previdenciário']},
+    {discKey:'emp',      items:['Súmulas de Empresarial']},
+    {discKey:'penal',    items:['Súmulas de Penal']},
+    {discKey:'adm_agu',  items:['Súmulas da AGU','Orientações Normativas - AGU']},
+  ]},
+];
+
+// ── STATE ──
+let schedState={}, lawState={}, hist={};
+let SCHEDULE=JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+let LAW_SECTIONS=JSON.parse(JSON.stringify(DEFAULT_SECTIONS));
+
+// ── JSONBIN IO ──
+function setSyncStatus(s,m){
+  const dot=document.getElementById('sync-dot');if(!dot)return;
+  dot.className='sync-dot '+s;
+  const lbl=document.getElementById('sync-label');
+  lbl.textContent=m;
+  lbl.style.color=s==='ok'?'var(--green)':s==='syncing'?'var(--blue)':s==='warn'?'var(--orange)':'var(--pink)';
+}
+
+function getFullState(){
+  return{schedState,lawState,hist,schedule:SCHEDULE,lawSections:LAW_SECTIONS};
+}
+function applyState(d){
+  if(!d)return;
+  if(d.schedState)schedState=d.schedState;
+  if(d.lawState)lawState=d.lawState;
+  if(d.hist)hist=d.hist;
+  if(d.schedule)SCHEDULE=d.schedule;
+  if(d.lawSections)LAW_SECTIONS=d.lawSections;
+}
+
+async function jbRead(){
+  if(!jbKey||!jbBin)return null;
+  const r=await fetch(`${JB}/${jbBin}/latest`,{headers:{'X-Master-Key':jbKey,'X-Bin-Meta':'false'}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return await r.json();
+}
+async function jbWrite(){
+  if(!jbKey||!jbBin)return;
+  setSyncStatus('syncing','Salvando...');
+  try{
+    const r=await fetch(`${JB}/${jbBin}`,{method:'PUT',headers:{'Content-Type':'application/json','X-Master-Key':jbKey},body:JSON.stringify(getFullState())});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    setSyncStatus('ok','Salvo — '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){setSyncStatus('err','Erro ao salvar: '+e.message);}
+}
+async function jbCreate(){
+  const r=await fetch(JB,{method:'POST',headers:{'Content-Type':'application/json','X-Master-Key':jbKey,'X-Bin-Name':'Painel-Estudos','X-Bin-Private':'false'},body:JSON.stringify(getFullState())});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json();
+  return d.metadata.id;
+}
+
+function scheduleSave(){
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(jbWrite,1200);
+}
+
+// ── SETUP / CONNECT ──
+async function connectJSONBin(){
+  const key=document.getElementById('setup-key').value.trim();
+  const bin=document.getElementById('setup-bin').value.trim();
+  const err=document.getElementById('setup-err');
+  if(!key){err.textContent='Cole sua Master Key primeiro.';return;}
+  err.textContent='Conectando...';
+  try{
+    jbKey=key;
+    if(bin){
+      // use existing bin
+      jbBin=bin;
+      const data=await jbRead();
+      applyState(data);
+    } else {
+      // create new bin
+      jbBin=await jbCreate();
+    }
+    localStorage.setItem('pb_jbkey',jbKey);
+    localStorage.setItem('pb_jbbin',jbBin);
+    showApp();
+  }catch(e){
+    err.textContent='Erro: '+e.message+'. Verifique a Master Key.';
+    jbKey='';jbBin='';
+  }
+}
+
+function skipSetup(){
+  // use only localStorage, no cloud sync
+  jbKey='';jbBin='';
+  loadLocal();
+  showApp();
+}
+
+function showApp(){
+  document.getElementById('setup-screen').style.display='none';
+  document.getElementById('main-app').style.display='block';
+  if(jbBin){
+    setSyncStatus('ok','Conectado ao JSONBin ✅ — Bin: '+jbBin.slice(0,8)+'...');
+    // auto-refresh every 60s
+    setInterval(async()=>{
+      try{const d=await jbRead();if(d){applyState(d);renderAll();}}catch(_){}
+    },60000);
+  } else {
+    setSyncStatus('warn','Modo local — dados não sincronizados entre dispositivos');
+  }
+  renderAll();
+}
+
+function loadLocal(){
+  try{schedState=JSON.parse(localStorage.getItem('pb_sched')||'{}');}catch(_){schedState={};}
+  try{lawState=JSON.parse(localStorage.getItem('pb_law')||'{}');}catch(_){lawState={};}
+  try{hist=JSON.parse(localStorage.getItem('pb_hist')||'{}');}catch(_){hist={};}
+  try{const s=JSON.parse(localStorage.getItem('pb_schedule'));if(s)SCHEDULE=s;}catch(_){}
+  try{const l=JSON.parse(localStorage.getItem('pb_sections'));if(l)LAW_SECTIONS=l;}catch(_){}
+}
+function saveLocal(){
+  localStorage.setItem('pb_sched',JSON.stringify(schedState));
+  localStorage.setItem('pb_law',JSON.stringify(lawState));
+  localStorage.setItem('pb_hist',JSON.stringify(hist));
+  localStorage.setItem('pb_schedule',JSON.stringify(SCHEDULE));
+  localStorage.setItem('pb_sections',JSON.stringify(LAW_SECTIONS));
+}
+
+function saveAll(){saveLocal();scheduleSave();}
+
+function openSyncModal(){
+  openModal(`<h3>⚙️ Sincronização</h3>
+    ${jbBin?`<div style="font-size:13px;margin-bottom:12px;color:var(--text2)">
+      <div style="margin-bottom:6px">✅ Conectado ao JSONBin</div>
+      <div style="margin-bottom:4px;font-size:12px">Bin ID: <code style="color:var(--blue);font-size:11px">${jbBin}</code></div>
+      <div style="font-size:12px;color:var(--text3)">Copie este Bin ID para usar em outro dispositivo</div>
+    </div>`:`<div style="font-size:13px;color:var(--orange);margin-bottom:12px">⚠️ Modo local — sem sincronização</div>`}
+    <div class="mf"><label>Nova Master Key</label><input type="password" id="m-key" placeholder="$2b$10$..." value="${jbKey}"></div>
+    <div class="mf"><label>Bin ID (deixe vazio para criar novo)</label><input id="m-bin" placeholder="Opcional" value="${jbBin}"></div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="closeModal()">Fechar</button>
+      <button class="btn btn-save" onclick="reconnect()">🔄 Reconectar</button>
+    </div>`);
+}
+async function reconnect(){
+  const k=document.getElementById('m-key').value.trim();
+  const b=document.getElementById('m-bin').value.trim();
+  if(!k)return;
+  jbKey=k;jbBin=b;
+  try{
+    if(!b){jbBin=await jbCreate();}
+    else{const d=await jbRead();applyState(d);}
+    localStorage.setItem('pb_jbkey',jbKey);
+    localStorage.setItem('pb_jbbin',jbBin);
+    setSyncStatus('ok','Reconectado ✅');
+    closeModal();renderAll();
+  }catch(e){setSyncStatus('err','Erro: '+e.message);}
+}
+
+// ── HELPERS ──
+function uid(){return Math.random().toString(36).slice(2,8);}
+function todayKey(){return new Date().toISOString().slice(0,10);}
+function weekKey(){const d=new Date(),w=d.getDay(),m=new Date(d);m.setDate(d.getDate()-(w===0?6:w-1));return m.toISOString().slice(0,10);}
+function getSchedKey(day,i){return weekKey()+'_'+day+'_'+i;}
+function getDayPct(day){const s=SCHEDULE.find(x=>x.day===day);if(!s||!s.tasks.length)return 0;return Math.round(s.tasks.filter((_,i)=>schedState[getSchedKey(day,i)]).length/s.tasks.length*100);}
+function getWeekStats(){let t=0,d=0;SCHEDULE.forEach(s=>{t+=s.tasks.length;s.tasks.forEach((_,i)=>{if(schedState[getSchedKey(s.day,i)])d++;});});return{total:t,done:d,pct:t?Math.round(d/t*100):0};}
+function lk(sk,dk,it){return sk+'|'+dk+'|'+it;}
+function getDiscStats(sec,disc){const d=disc.items.filter(it=>lawState[lk(sec.key,disc.discKey,it)]).length;return{total:disc.items.length,done:d,pct:disc.items.length?Math.round(d/disc.items.length*100):0};}
+function getSecStats(sec){let t=0,d=0;sec.disciplines.forEach(disc=>{disc.items.forEach(it=>{t++;if(lawState[lk(sec.key,disc.discKey,it)])d++;});});return{total:t,done:d,pct:t?Math.round(d/t*100):0};}
+function getGlobalStats(){let t=0,d=0;LAW_SECTIONS.forEach(sec=>{sec.disciplines.forEach(disc=>{disc.items.forEach(it=>{t++;if(lawState[lk(sec.key,disc.discKey,it)])d++;});});});return{total:t,done:d,pct:t?Math.round(d/t*100):0};}
+function getDiscGlobalStats(dk){let t=0,d=0;LAW_SECTIONS.forEach(sec=>{sec.disciplines.filter(disc=>disc.discKey===dk).forEach(disc=>{disc.items.forEach(it=>{t++;if(lawState[lk(sec.key,dk,it)])d++;});});});return{total:t,done:d,pct:t?Math.round(d/t*100):0};}
+function getDiscInSecStats(sec,dk){const discs=sec.disciplines.filter(d=>d.discKey===dk);let t=0,d=0;discs.forEach(disc=>{disc.items.forEach(it=>{t++;if(lawState[lk(sec.key,dk,it)])d++;});});return{total:t,done:d,pct:t?Math.round(d/t*100):0};}
+function touchHistory(){const k=todayKey();if(!hist[k])hist[k]={};hist[k].schedPct=getWeekStats().pct;hist[k].lawPct=getGlobalStats().pct;saveAll();}
+function calcStreak(){let s=0;const d=new Date();for(let i=0;i<365;i++){const k=new Date(d);k.setDate(d.getDate()-i);const key=k.toISOString().slice(0,10);if(hist[key]&&hist[key].schedPct===100)s++;else if(i>0)break;}return s;}
+function showTab(id,el){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.getElementById(id).classList.add('active');el.classList.add('active');}
+function openModal(html){document.getElementById('modal-body').innerHTML=html;document.getElementById('modal').style.display='flex';}
+function closeModal(){document.getElementById('modal').style.display='none';}
+function colorSelect(cur){return COLOR_OPTS.map(o=>`<option value="${o.v}"${cur===o.v?' selected':''}>${o.l}</option>`).join('');}
+function discSelect(cur){return ALL_DISCS.map(d=>`<option value="${d.key}"${cur===d.key?' selected':''}>${d.emoji} ${d.name}</option>`).join('');}
+
+// ── SCHEDULE ACTIONS ──
+function editDay(di){const d=SCHEDULE[di];openModal(`<h3>✏️ Editar dia</h3><div class="mf"><label>Nome</label><input id="m-day" value="${d.day}"></div><div class="mf"><label>Emoji</label><input id="m-emoji" value="${d.emoji}" style="font-size:20px;width:60px;text-align:center"></div><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-save" onclick="_saveDay(${di})">💾 Salvar</button></div>`);}
+function _saveDay(di){SCHEDULE[di].day=document.getElementById('m-day').value.trim()||SCHEDULE[di].day;SCHEDULE[di].emoji=document.getElementById('m-emoji').value.trim()||SCHEDULE[di].emoji;saveAll();closeModal();renderSchedule();renderDashboard();}
+function deleteDay(di){openModal(`<h3>🗑️ Remover dia?</h3><p style="font-size:13px;color:var(--text2);margin-bottom:1rem">${SCHEDULE[di].emoji} ${SCHEDULE[di].day}</p><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-danger" onclick="_delDay(${di})">🗑️</button></div>`);}
+function _delDay(di){SCHEDULE.splice(di,1);saveAll();closeModal();renderSchedule();renderDashboard();}
+function addDay(){openModal(`<h3>➕ Novo dia</h3><div class="mf"><label>Nome</label><input id="m-day" placeholder="Ex: Segunda"></div><div class="mf"><label>Emoji</label><input id="m-emoji" value="📅" style="font-size:20px;width:60px;text-align:center"></div><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-save" onclick="_addDay()">➕</button></div>`);}
+function _addDay(){const l=document.getElementById('m-day').value.trim();if(!l)return;SCHEDULE.push({day:l,emoji:document.getElementById('m-emoji').value.trim()||'📅',tasks:[]});saveAll();closeModal();renderSchedule();renderDashboard();}
+function editTask(di,ti){const t=SCHEDULE[di].tasks[ti];openModal(`<h3>✏️ Editar tarefa</h3><div class="mf"><label>Descrição</label><input id="m-l" value="${t.l}"></div><div class="mf"><label>Tipo</label><select id="m-t">${Object.entries(TYPE_NAME).map(([v,n])=>`<option value="${v}"${t.t===v?' selected':''}>${n}</option>`).join('')}</select></div><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-save" onclick="_saveTask(${di},${ti})">💾</button></div>`);}
+function _saveTask(di,ti){SCHEDULE[di].tasks[ti].l=document.getElementById('m-l').value.trim()||SCHEDULE[di].tasks[ti].l;SCHEDULE[di].tasks[ti].t=document.getElementById('m-t').value;saveAll();closeModal();renderSchedule();renderDashboard();}
+function deleteTask(di,ti){openModal(`<h3>🗑️ Remover tarefa?</h3><p style="font-size:13px;color:var(--text2);margin-bottom:1rem">"${SCHEDULE[di].tasks[ti].l}"</p><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-danger" onclick="_delTask(${di},${ti})">🗑️</button></div>`);}
+function _delTask(di,ti){SCHEDULE[di].tasks.splice(di,1);saveAll();closeModal();renderSchedule();renderDashboard();}
+function addTask(di){openModal(`<h3>➕ Nova tarefa</h3><div class="mf"><label>Descrição</label><input id="m-l" placeholder="Ex: Leitura (1h)"></div><div class="mf"><label>Tipo</label><select id="m-t">${Object.entries(TYPE_NAME).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></div><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-save" onclick="_addTask(${di})">➕</button></div>`);}
+function _addTask(di){const l=document.getElementById('m-l').value.trim();if(!l)return;SCHEDULE[di].tasks.push({l,t:document.getElementById('m-t').value});saveAll();closeModal();renderSchedule();renderDashboard();}
+
+// ── SECTION ACTIONS ──
+function editSection(si){const s=LAW_SECTIONS[si];openModal(`<h3>✏️ Editar seção</h3><div class="mf"><label>Nome</label><input id="m-sn" value="${s.name}"></div><div class="mf"><label>Emoji</label><input id="m-se" value="${s.emoji}" style="font-size:20px;width:60px;text-align:center"></div><div class="mf"><label>Cor</label><select id="m-sc">${colorSelect(s.color)}</select></div><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-save" onclick="_saveSection(${si})">💾</button></div>`);}
+function _saveSection(si){LAW_SECTIONS[si].name=document.getElementById('m-sn').value.trim()||LAW_SECTIONS[si].name;LAW_SECTIONS[si].emoji=document.getElementById('m-se').value.trim()||LAW_SECTIONS[si].emoji;LAW_SECTIONS[si].color=document.getElementById('m-sc').value;saveAll();closeModal();renderLaw();renderDashboard();}
+function deleteSection(si){openModal(`<h3>🗑️ Remover seção?</h3><p style="font-size:13px;color:var(--text2);margin-bottom:1rem">${LAW_SECTIONS[si].name}</p><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-danger" onclick="_delSection(${si})">🗑️</button></div>`);}
+function _delSection(si){LAW_SECTIONS.splice(si,1);saveAll();closeModal();renderLaw();renderDashboard();}
+function addSection(){openModal(`<h3>➕ Nova seção</h3><div class="mf"><label>Nome</label><input id="m-sn" placeholder="Nome da seção"></div><div class="mf"><label>Emoji</label><input id="m-se" value="📋" style="font-size:20px;width:60px;text-align:center"></div><div class="mf"><label>Cor</label><select id="m-sc">${colorSelect('custom')}</select></div><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-save" onclick="_addSection()">➕</button></div>`);}
+function _addSection(){const n=document.getElementById('m-sn').value.trim();if(!n)return;LAW_SECTIONS.push({key:'sec_'+uid(),emoji:document.getElementById('m-se').value.trim()||'📋',name:n,color:document.getElementById('m-sc').value,disciplines:[]});saveAll();closeModal();renderLaw();renderDashboard();}
+
+// ── DISCIPLINE ACTIONS ──
+function editDisc(si,di){openModal(`<h3>✏️ Editar disciplina</h3><div class="mf"><label>Disciplina</label><select id="m-dk">${discSelect(LAW_SECTIONS[si].disciplines[di].discKey)}</select></div><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-save" onclick="_saveDisc(${si},${di})">💾</button></div>`);}
+function _saveDisc(si,di){const nk=document.getElementById('m-dk').value;const old=LAW_SECTIONS[si].disciplines[di];old.items.forEach(it=>{const ok=lk(LAW_SECTIONS[si].key,old.discKey,it),nwk=lk(LAW_SECTIONS[si].key,nk,it);if(lawState[ok]){lawState[nwk]=lawState[ok];delete lawState[ok];}});old.discKey=nk;saveAll();closeModal();renderLaw();renderDashboard();}
+function deleteDisc(si,di){openModal(`<h3>🗑️ Remover disciplina?</h3><p style="font-size:13px;color:var(--text2);margin-bottom:1rem">Todos os itens serão removidos.</p><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-danger" onclick="_delDisc(${si},${di})">🗑️</button></div>`);}
+function _delDisc(si,di){const d=LAW_SECTIONS[si].disciplines[di];d.items.forEach(it=>delete lawState[lk(LAW_SECTIONS[si].key,d.discKey,it)]);LAW_SECTIONS[si].disciplines.splice(di,1);saveAll();closeModal();renderLaw();renderDashboard();}
+function addDisc(si){openModal(`<h3>➕ Nova disciplina</h3><div class="mf"><label>Disciplina</label><select id="m-dk">${discSelect('')}</select></div><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-save" onclick="_addDisc(${si})">➕</button></div>`);}
+function _addDisc(si){LAW_SECTIONS[si].disciplines.push({discKey:document.getElementById('m-dk').value,items:[]});saveAll();closeModal();renderLaw();renderDashboard();}
+
+// ── ITEM ACTIONS ──
+function editItem(si,di,ii){const item=LAW_SECTIONS[si].disciplines[di].items[ii];openModal(`<h3>✏️ Editar item</h3><div class="mf"><label>Descrição</label><textarea id="m-it" rows="3">${item}</textarea></div><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-save" onclick="_saveItem(${si},${di},${ii})">💾</button></div>`);}
+function _saveItem(si,di,ii){const nv=document.getElementById('m-it').value.trim();if(!nv)return;const sec=LAW_SECTIONS[si],disc=sec.disciplines[di];const old=disc.items[ii];const ok=lk(sec.key,disc.discKey,old),nwk=lk(sec.key,disc.discKey,nv);if(lawState[ok]){lawState[nwk]=lawState[ok];delete lawState[ok];}disc.items[ii]=nv;saveAll();closeModal();renderLaw();renderDashboard();}
+function deleteItem(si,di,ii){openModal(`<h3>🗑️ Remover item?</h3><p style="font-size:13px;color:var(--text2);margin-bottom:1rem">"${LAW_SECTIONS[si].disciplines[di].items[ii]}"</p><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-danger" onclick="_delItem(${si},${di},${ii})">🗑️</button></div>`);}
+function _delItem(si,di,ii){const sec=LAW_SECTIONS[si],disc=sec.disciplines[di];delete lawState[lk(sec.key,disc.discKey,disc.items[ii])];disc.items.splice(ii,1);saveAll();closeModal();renderLaw();renderDashboard();}
+function addItem(si,di){openModal(`<h3>➕ Novo item</h3><div class="mf"><label>Descrição</label><textarea id="m-it" rows="3" placeholder="Ex: Lei 1234/56 — arts. 1º a 10"></textarea></div><div class="modal-actions"><button class="btn btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn btn-save" onclick="_addItem(${si},${di})">➕</button></div>`);}
+function _addItem(si,di){const v=document.getElementById('m-it').value.trim();if(!v)return;LAW_SECTIONS[si].disciplines[di].items.push(v);saveAll();closeModal();renderLaw();renderDashboard();}
+
+// ── RENDER SCHEDULE ──
+function renderSchedule(){
+  const cont=document.getElementById('sched-container');cont.innerHTML='<h2>📅 Cronograma semanal</h2>';
+  const todayIdx={1:0,2:1,3:2,4:3,5:4,6:5,0:6}[new Date().getDay()];
+  SCHEDULE.forEach(({day,emoji,tasks},di)=>{
+    const done=tasks.filter((_,i)=>schedState[getSchedKey(day,i)]).length;
+    const isToday=di===todayIdx;
+    const wrap=document.createElement('div');wrap.className='sched-day';
+    const hdr=document.createElement('div');hdr.className='sched-day-header';
+    hdr.innerHTML=`<span style="display:flex;align-items:center;gap:6px">${isToday?'<span style="font-size:10px;padding:2px 8px;border-radius:20px;background:var(--pinkglow);color:var(--pink);border:1px solid var(--pink);font-weight:700">HOJE</span>':''}<span style="font-size:16px">${emoji}</span><span>${day}</span><span style="font-size:12px;color:var(--text2)">${done}/${tasks.length} ✅</span></span><span class="hdr-btns"><button class="icon-btn edit" onclick="editDay(${di});event.stopPropagation()">✏️</button><button class="icon-btn del" onclick="deleteDay(${di});event.stopPropagation()">🗑️</button></span>`;
+    wrap.appendChild(hdr);
+    tasks.forEach((task,i)=>{
+      const key=getSchedKey(day,i),checked=!!schedState[key];
+      const row=document.createElement('div');row.className='task-row';
+      const id='t'+uid();
+      row.innerHTML=`<input type="checkbox" id="${id}" ${checked?'checked':''}><label for="${id}" class="task-label${checked?' done':''}">${task.l}</label><span class="badge ${TYPE_BADGE[task.t]||'b-mat'}">${TYPE_NAME[task.t]||task.t}</span><span class="row-btns"><button class="icon-btn edit" onclick="editTask(${di},${i});event.stopPropagation()">✏️</button><button class="icon-btn del" onclick="deleteTask(${di},${i});event.stopPropagation()">🗑️</button></span>`;
+      row.querySelector('input').addEventListener('change',e=>{schedState[key]=e.target.checked;row.querySelector('label').classList.toggle('done',e.target.checked);touchHistory();renderDashboard();});
+      wrap.appendChild(row);
+    });
+    const ab=document.createElement('button');ab.className='btn-add-row';ab.textContent='➕ Adicionar tarefa';ab.onclick=()=>addTask(di);
+    wrap.appendChild(ab);cont.appendChild(wrap);
+  });
+  const adb=document.createElement('button');adb.className='btn-add-row';adb.style.marginTop='8px';adb.textContent='➕ Adicionar dia';adb.onclick=addDay;
+  cont.appendChild(adb);
+}
+
+// ── RENDER LAW ──
+function setLeiView(v,el){
+  leiView=v;
+  document.querySelectorAll('.toggle-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderLaw();
+}
+function renderLaw(){
+  const cont=document.getElementById('law-container');cont.innerHTML='';
+  const gl=getGlobalStats();
+  document.getElementById('lei-global-mini').textContent=`${gl.done}/${gl.total} concluídos (${gl.pct}%)`;
+  if(leiView==='section') renderBySection(cont);
+  else renderByDisc(cont);
+}
+function renderBySection(cont){
+  LAW_SECTIONS.forEach((sec,si)=>{
+    const ss=getSecStats(sec);const c=CC[sec.color]||CC.custom;
+    const card=document.createElement('div');card.className='sec-card';
+    const hdr=document.createElement('div');hdr.className='sec-header';
+    hdr.innerHTML=`<span class="sec-title-wrap"><span style="font-size:15px">${sec.emoji}</span><span>${sec.name}</span></span><span style="display:flex;align-items:center;gap:6px"><span class="pct-badge" style="${c.badge}" id="sb-${si}">${ss.done}/${ss.total} — ${ss.pct}%</span><span class="sec-btns"><button class="icon-btn edit" onclick="editSection(${si});event.stopPropagation()">✏️</button><button class="icon-btn del" onclick="deleteSection(${si});event.stopPropagation()">🗑️</button></span></span>`;
+    const prog=document.createElement('div');prog.className='prog-bar';prog.innerHTML=`<div class="prog-fill" id="sp-${si}" style="width:${ss.pct}%;${c.fill}"></div>`;
+    const body=document.createElement('div');body.className='collapsed';
+    sec.disciplines.forEach((disc,di)=>{
+      const discObj=ALL_DISCS.find(x=>x.key===disc.discKey)||{emoji:'📌',name:disc.discKey};
+      const dst=getDiscStats(sec,disc);
+      const db=document.createElement('div');db.className='disc-block';
+      const dh=document.createElement('div');dh.className='disc-header';
+      dh.innerHTML=`<span class="disc-title"><span>${discObj.emoji}</span><span>${discObj.name}</span></span><span style="display:flex;align-items:center;gap:4px"><span class="disc-pct" style="${c.badge}" id="db-${si}-${di}">${dst.done}/${dst.total} — ${dst.pct}%</span><span class="disc-btns"><button class="icon-btn edit" onclick="editDisc(${si},${di});event.stopPropagation()">✏️</button><button class="icon-btn del" onclick="deleteDisc(${si},${di});event.stopPropagation()">🗑️</button></span></span>`;
+      const dItems=document.createElement('div');dItems.className='disc-items';
+      disc.items.forEach((item,ii)=>{
+        const stk=lk(sec.key,disc.discKey,item),checked=!!lawState[stk];
+        const row=document.createElement('div');row.className=`law-item${checked?' done':''}`;
+        const id='l'+uid();
+        row.innerHTML=`<input type="checkbox" id="${id}" ${checked?'checked':''}><label for="${id}" class="law-label">${item}</label>${checked?'<span style="color:var(--green);flex-shrink:0">✓</span>':''}<span class="row-btns"><button class="icon-btn edit" onclick="editItem(${si},${di},${ii});event.stopPropagation()">✏️</button><button class="icon-btn del" onclick="deleteItem(${si},${di},${ii});event.stopPropagation()">🗑️</button></span>`;
+        row.querySelector('input').addEventListener('change',e=>{
+          lawState[stk]=e.target.checked;row.classList.toggle('done',e.target.checked);
+          touchHistory();renderDashboard();
+          const ns=getDiscStats(sec,disc);const nss=getSecStats(sec);
+          const dbEl=document.getElementById(`db-${si}-${di}`);if(dbEl)dbEl.textContent=`${ns.done}/${ns.total} — ${ns.pct}%`;
+          const sbEl=document.getElementById(`sb-${si}`);if(sbEl)sbEl.textContent=`${nss.done}/${nss.total} — ${nss.pct}%`;
+          const spEl=document.getElementById(`sp-${si}`);if(spEl)spEl.style.width=nss.pct+'%';
+        });
+        dItems.appendChild(row);
+      });
+      const aib=document.createElement('button');aib.className='law-add-btn';aib.textContent='➕ Adicionar item';aib.onclick=e=>{e.stopPropagation();addItem(si,di);};
+      dItems.appendChild(aib);
+      dh.addEventListener('click',()=>dItems.classList.toggle('open'));
+      db.appendChild(dh);db.appendChild(dItems);body.appendChild(db);
+    });
+    const adb=document.createElement('button');adb.className='add-disc-btn';adb.textContent='➕ Adicionar disciplina';adb.onclick=e=>{e.stopPropagation();addDisc(si);};
+    body.appendChild(adb);
+    hdr.addEventListener('click',()=>body.classList.toggle('collapsed'));
+    card.appendChild(hdr);card.appendChild(prog);card.appendChild(body);cont.appendChild(card);
+  });
+}
+function renderByDisc(cont){
+  const dks=[...new Set(LAW_SECTIONS.flatMap(s=>s.disciplines.map(d=>d.discKey)))];
+  dks.forEach(dk=>{
+    const discObj=ALL_DISCS.find(x=>x.key===dk)||{emoji:'📌',name:dk};
+    const gst=getDiscGlobalStats(dk);
+    const card=document.createElement('div');card.className='sec-card';
+    const hdr=document.createElement('div');hdr.className='sec-header';
+    hdr.innerHTML=`<span class="sec-title-wrap"><span style="font-size:18px">${discObj.emoji}</span><span>${discObj.name}</span></span><span class="pct-badge" style="background:#ffffff11;color:var(--text2);border:1px solid var(--border)">${gst.done}/${gst.total} — ${gst.pct}%</span>`;
+    const prog=document.createElement('div');prog.className='prog-bar';prog.innerHTML=`<div class="prog-fill" style="width:${gst.pct}%;background:var(--blue)"></div>`;
+    const body=document.createElement('div');body.className='collapsed';
+    LAW_SECTIONS.forEach((sec,si)=>{
+      const discs=sec.disciplines.filter(d=>d.discKey===dk);if(!discs.length)return;
+      const c=CC[sec.color]||CC.custom;
+      discs.forEach(disc=>{
+        const di=sec.disciplines.indexOf(disc);
+        const dst=getDiscStats(sec,disc);
+        const db=document.createElement('div');db.className='disc-block';
+        const dh=document.createElement('div');dh.className='disc-header';
+        dh.innerHTML=`<span class="disc-title"><span style="font-size:15px">${sec.emoji}</span><span>${sec.name}</span></span><span class="disc-pct" style="${c.badge}">${dst.done}/${dst.total} — ${dst.pct}%</span>`;
+        const dItems=document.createElement('div');dItems.className='disc-items';
+        disc.items.forEach((item,ii)=>{
+          const stk=lk(sec.key,disc.discKey,item),checked=!!lawState[stk];
+          const row=document.createElement('div');row.className=`law-item${checked?' done':''}`;
+          const id='l'+uid();
+          row.innerHTML=`<input type="checkbox" id="${id}" ${checked?'checked':''}><label for="${id}" class="law-label">${item}</label>${checked?'<span style="color:var(--green);flex-shrink:0">✓</span>':''}<span class="row-btns"><button class="icon-btn edit" onclick="editItem(${si},${di},${ii});event.stopPropagation()">✏️</button><button class="icon-btn del" onclick="deleteItem(${si},${di},${ii});event.stopPropagation()">🗑️</button></span>`;
+          row.querySelector('input').addEventListener('change',e=>{lawState[stk]=e.target.checked;row.classList.toggle('done',e.target.checked);touchHistory();renderDashboard();renderLaw();});
+          dItems.appendChild(row);
+        });
+        dh.addEventListener('click',()=>dItems.classList.toggle('open'));
+        db.appendChild(dh);db.appendChild(dItems);body.appendChild(db);
+      });
+    });
+    hdr.addEventListener('click',()=>body.classList.toggle('collapsed'));
+    card.appendChild(hdr);card.appendChild(prog);card.appendChild(body);cont.appendChild(card);
+  });
+}
+
+// ── RENDER DASHBOARD ──
+function setEvo(mode,el){
+  evoMode=mode;
+  document.querySelectorAll('.evo-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderEvo();
+}
+function renderEvo(){
+  const now=new Date();let labels=[],data=[];
+  if(evoMode==='7d'){for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(now.getDate()-i);const k=d.toISOString().slice(0,10);const n=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];labels.push(n[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1));data.push(hist[k]?hist[k].schedPct:0);}}
+  else if(evoMode==='30d'){for(let i=29;i>=0;i--){const d=new Date(now);d.setDate(now.getDate()-i);const k=d.toISOString().slice(0,10);labels.push(d.getDate()+'/'+(d.getMonth()+1));data.push(hist[k]?hist[k].schedPct:0);}}
+  else if(evoMode==='12w'){for(let i=11;i>=0;i--){const ws=new Date(now);const dow=ws.getDay();ws.setDate(ws.getDate()-(dow===0?6:dow-1)-i*7);let sum=0,cnt=0;for(let d=0;d<7;d++){const dd=new Date(ws);dd.setDate(ws.getDate()+d);const k=dd.toISOString().slice(0,10);if(hist[k]){sum+=hist[k].schedPct;cnt++;}}labels.push(ws.getDate()+'/'+(ws.getMonth()+1));data.push(cnt>0?Math.round(sum/cnt):0);}}
+  else if(evoMode==='12m'){const mn=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const y=d.getFullYear(),m=d.getMonth();const days=new Date(y,m+1,0).getDate();let sum=0,cnt=0;for(let dd=1;dd<=days;dd++){const k=`${y}-${String(m+1).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;if(hist[k]){sum+=hist[k].schedPct;cnt++;}}labels.push(mn[m]+'/'+String(y).slice(2));data.push(cnt>0?Math.round(sum/cnt):0);}}
+  if(mCI)mCI.destroy();
+  mCI=new Chart(document.getElementById('monthChart'),{type:'bar',data:{labels,datasets:[{label:'% cumprimento',data,backgroundColor:data.map(v=>v===100?'#39ff14':v>=75?'#00d4ff':v>=50?'#ff7a00':v>0?'#ff2d78':'#2a2a45'),borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.y}% de cumprimento`}}},scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%',font:{size:11},color:'#9090b8'},grid:{color:'#2a2a45'}},x:{ticks:{font:{size:10},maxRotation:45,autoSkip:true,maxTicksLimit:12,color:'#9090b8'},grid:{display:false}}}}});
+}
+function renderHeatmap(){
+  const usedDks=[...new Set(LAW_SECTIONS.flatMap(s=>s.disciplines.map(d=>d.discKey)))];
+  const usedDiscs=ALL_DISCS.filter(d=>usedDks.includes(d.key));
+  const table=document.createElement('table');table.className='heatmap';
+  const thead=document.createElement('tr');
+  const th0=document.createElement('th');th0.className='row-hdr';th0.textContent='Disciplina';thead.appendChild(th0);
+  LAW_SECTIONS.forEach(sec=>{const th=document.createElement('th');th.style.color=(CC[sec.color]||CC.custom).hex;th.textContent=sec.emoji+' '+sec.name.split('—')[0].trim().slice(0,12);thead.appendChild(th);});
+  const thT=document.createElement('th');thT.textContent='Total';thT.style.color='var(--text)';thead.appendChild(thT);
+  table.appendChild(thead);
+  usedDiscs.forEach(disc=>{
+    const tr=document.createElement('tr');
+    const tdL=document.createElement('td');tdL.className='row-label';tdL.textContent=disc.emoji+' '+disc.name;tr.appendChild(tdL);
+    LAW_SECTIONS.forEach(sec=>{
+      const has=sec.disciplines.some(d=>d.discKey===disc.key);
+      const td=document.createElement('td');
+      if(!has){td.textContent='—';td.style.color='var(--text3)';td.style.background='var(--bg)';}
+      else{const st=getDiscInSecStats(sec,disc.key);const lvl=st.pct===0?0:st.pct<25?1:st.pct<50?2:st.pct<75?3:st.pct<100?4:5;td.className='hm-'+lvl;td.textContent=st.total===0?'—':st.pct+'%';td.title=`${disc.name} × ${sec.name}: ${st.done}/${st.total}`;}
+      tr.appendChild(td);
+    });
+    const gst=getDiscGlobalStats(disc.key);const tdT=document.createElement('td');const lvl=gst.pct===0?0:gst.pct<25?1:gst.pct<50?2:gst.pct<75?3:gst.pct<100?4:5;tdT.className='hm-'+lvl;tdT.style.fontWeight='800';tdT.textContent=gst.total===0?'—':gst.pct+'%';tr.appendChild(tdT);
+    table.appendChild(tr);
+  });
+  const legend=document.createElement('div');legend.style.cssText='display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;font-size:11px;align-items:center;color:var(--text2)';
+  legend.innerHTML='<span>Legenda:</span>'+['0%','1–24%','25–49%','50–74%','75–99%','100%'].map((l,i)=>`<span style="display:flex;align-items:center;gap:3px"><span class="hm-${i}" style="display:inline-block;width:14px;height:14px;border-radius:3px"></span>${l}</span>`).join('');
+  const wrap=document.getElementById('heatmap-container');wrap.innerHTML='';wrap.appendChild(table);wrap.appendChild(legend);
+}
+function renderDashboard(){
+  const ws=getWeekStats(),gl=getGlobalStats(),streak=calcStreak();
+  document.getElementById('streak-num').textContent=streak;
+  document.getElementById('metric-grid').innerHTML=`
+    <div class="metric m-pink"><div class="metric-icon">📅</div><div class="metric-label">Semana atual</div><div class="metric-val pink">${ws.pct}%</div></div>
+    <div class="metric m-blue"><div class="metric-icon">✅</div><div class="metric-label">Tarefas semana</div><div class="metric-val blue">${ws.done}/${ws.total}</div></div>
+    <div class="metric m-orange"><div class="metric-icon">⚖️</div><div class="metric-label">Lei seca global</div><div class="metric-val orange">${gl.pct}%</div></div>
+    <div class="metric m-green"><div class="metric-icon">📜</div><div class="metric-label">Itens concluídos</div><div class="metric-val green">${gl.done}/${gl.total}</div></div>`;
+  document.getElementById('lei-pct-label').textContent=gl.pct+'%';
+  document.getElementById('lei-global-fill').style.width=gl.pct+'%';
+  document.getElementById('lei-count-label').textContent=`${gl.done} / ${gl.total} itens concluídos`;
+  const todayIdx={1:0,2:1,3:2,4:3,5:4,6:5,0:6}[new Date().getDay()];
+  const wg=document.getElementById('week-grid');wg.innerHTML='';
+  SCHEDULE.forEach(({day,emoji},di)=>{
+    const pct=getDayPct(day),isToday=di===todayIdx;
+    const col=document.createElement('div');col.className='day-col'+(isToday?' today':'')+(pct===100?' full':'');
+    const color=pct===100?'var(--green)':pct>0?'var(--orange)':'var(--text3)';
+    const fill=pct===100?'var(--green)':pct>60?'var(--blue)':'var(--pink)';
+    col.innerHTML=`<div class="day-name">${day.slice(0,3)}</div><div class="day-emoji">${emoji}</div><div class="day-pct" style="color:${color}">${pct}%</div><div class="day-bar"><div class="day-fill" style="width:${pct}%;background:${fill}"></div></div>`;
+    wg.appendChild(col);
+  });
+  renderEvo();renderHeatmap();
+}
+function renderAll(){renderSchedule();renderLaw();touchHistory();renderDashboard();}
+
+// ── INIT ──
+document.getElementById('today-date').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+
+if(jbKey && jbBin){
+  // already configured — load from cloud
+  setSyncStatus('syncing','Carregando dados...');
+  jbRead().then(d=>{
+    if(d)applyState(d);
+    showApp();
+  }).catch(()=>{
+    // fallback to local
+    loadLocal();
+    showApp();
+  });
+} else if(localStorage.getItem('pb_skip')==='1'){
+  loadLocal();showApp();
+} else {
+  document.getElementById('setup-screen').style.display='block';
+}
+</script>
+</body>
+</html>
